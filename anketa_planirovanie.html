@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Анкета: планирование жизни</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; background: #f2f4f8; color: #22262e; line-height: 1.55; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 26px; margin: 8px 0 10px; }
+  .card { background: #fff; border-radius: 14px; padding: 22px 20px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(30,40,60,.08); }
+  .intro { font-size: 15px; color: #3c4350; }
+  .scale-hint { margin-top: 12px; padding: 10px 14px; background: #eef3fb; border-radius: 10px; font-size: 14px; color: #2b3murky; color:#32455e; }
+  .q { padding: 18px 20px; }
+  .q .num { font-size: 13px; color: #8a93a6; margin-bottom: 6px; }
+  .q .text { font-size: 16.5px; font-weight: 600; margin-bottom: 12px; }
+  .opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opt { flex: 1 1 52px; min-width: 52px; text-align: center; padding: 10px 4px; border: 1.5px solid #cfd6e2; border-radius: 10px; cursor: pointer; font-size: 15px; font-weight: 600; background: #fff; transition: all .12s; user-select: none; }
+  .opt:hover { border-color: #7a86c9; }
+  .opt.sel { background: #4a5bc4; border-color: #4a5bc4; color: #fff; }
+  .optlab { font-size: 12.5px; color: #737d90; margin-bottom: 8px; }
+  .btn-main { display: block; width: 100%; padding: 15px; font-size: 17px; font-weight: 700; color: #fff; background: #4a5bc4; border: none; border-radius: 12px; cursor: pointer; margin-top: 6px; }
+  .btn-main:disabled { background: #b6bdd0; cursor: default; }
+  .btn-copy { display: block; width: 100%; padding: 12px; font-size: 15px; font-weight: 600; color: #4a5bc4; background: #fff; border: 1.5px solid #4a5bc4; border-radius: 12px; cursor: pointer; margin-top: 10px; }
+  #result .prof { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  #result p { font-size: 15px; margin-bottom: 10px; color: #3c4350; }
+  #result .warn { padding: 10px 14px; background: #fdf3e4; border-radius: 10px; font-size: 14px; color: #7a5a17; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Анкета: планирование жизни</h1>
+    <p class="intro">Ниже — 17 утверждений. Для каждого отметьте, насколько оно про вас: от «совсем не про меня» (1) до «точно про меня» (5).</p>
+    <div class="scale-hint">Отвечайте первое что пришло в голову, правильных ответов нет. Результат будет показан сразу после завершения, никуда не отправляется.</div>
+  </div>
+
+  <div id="questions"></div>
+
+  <button class="btn-main" id="submitBtn" onclick="showResult()" disabled>Узнать результат</button>
+
+  <div class="card hidden" id="result"></div>
+</div>
+
+<script>
+// Вопросы: id, текст, блок (A/Б/В/Г/Д), инверсия
+const QUESTIONS = [
+  {id:3,  block:'A', inv:false, text:'Я примерно представляю, чего хочу от жизни в перспективе лет, но не считаю нужным расписывать каждый шаг'},
+  {id:7,  block:'Б', inv:false, text:'Я не строю планов, чтобы не разочаровываться, если они не сбудутся'},
+  {id:11, block:'В', inv:true,  text:'Успех зависит от жизненных обстоятельств и везения'},
+  {id:1,  block:'A', inv:false, text:'Я осознанно оставляю место для импровизации в своей жизни'},
+  {id:9,  block:'Б', inv:false, text:'Я откладываю важные решения (работа, деньги, отношения) до «подходящего момента»'},
+  {id:14, block:'Г', inv:false, text:'Когда я сталкиваюсь с трудностями в важном деле, я могу найти способ их преодолеть'},
+  {id:5,  block:'Б', inv:false, text:'Я избегаю планов, потому что боюсь, что не смогу их выполнить'},
+  {id:16, block:'Д', inv:true,  text:'Мир сейчас слишком нестабилен, чтобы строить планы дальше чем на несколько месяцев'},
+  {id:2,  block:'A', inv:false, text:'Когда планы нарушаются, я спокойно адаптируюсь и не теряю из виду того, чего в целом хочу'},
+  {id:12, block:'В', inv:false, text:'Судьбу человека можно изменить, если упорно действовать, как бы она ни складывалась изначально'},
+  {id:8,  block:'Б', inv:false, text:'Мне кажется, что от меня всё равно мало что зависит — обстоятельства сильнее'},
+  {id:4,  block:'A', inv:false, text:'Мне нравится жить в моменте, а не расписывать каждый шаг'},
+  {id:15, block:'Г', inv:false, text:'Если моё первое решение не сработало, я обычно пробую другой подход, а не бросаю задуманное'},
+  {id:10, block:'Б', inv:false, text:'Когда разговор заходит о планах, я чувствую тревогу или желание сменить тему'},
+  {id:6,  block:'Б', inv:false, text:'Я стараюсь не думать о будущем, мне это неприятно'},
+  {id:17, block:'Д', inv:false, text:'Мои личные обстоятельства (доход, работа, здоровье) в целом предсказуемы в рамках ближайшего года'},
+  {id:13, block:'В', inv:true,  text:'Обычно я не начинаю важных дел, если заранее не уверен(а) в удачном стечении обстоятельств'}
+];
+const answers = {};
+
+function render() {
+  const cont = document.getElementById('questions');
+  QUESTIONS.forEach((q, i) => {
+    const div = document.createElement('div');
+    div.className = 'card q';
+    div.innerHTML = `<div class="num">Вопрос ${i+1} из 17</div>
+      <div class="text">${q.text}</div>
+      <div class="optlab">1 — совсем не про меня &nbsp;·&nbsp; 5 — точно про меня</div>
+      <div class="opts">${[1,2,3,4,5].map(v =>
+        `<div class="opt" data-q="${q.id}" data-v="${v}" onclick="pick(this,${q.id},${v})">${v}</div>`).join('')}</div>`;
+    cont.appendChild(div);
+  });
+}
+
+function pick(el, qid, val) {
+  document.querySelectorAll(`.opt[data-q="${qid}"]`).forEach(o => o.classList.remove('sel'));
+  el.classList.add('sel');
+  answers[qid] = val;
+  document.getElementById('submitBtn').disabled = Object.keys(answers).length < 17;
+}
+
+function val(qid) {
+  const q = QUESTIONS.find(x => x.id === qid);
+  const v = answers[qid];
+  return q.inv ? 6 - v : v;
+}
+
+function showResult() {
+  const A = val(1)+val(2)+val(3)+val(4);
+  const B = val(5)+val(6)+val(7)+val(8)+val(9)+val(10);
+  const V = val(11)+val(12)+val(13);
+  const G = val(14)+val(15);
+  const D = val(16)+val(17);
+  const sincerityGap = Math.abs(val(12) - (answers[11] + answers[13]) / 2);
+  const mixed = answers[11] > answers[12] - 1 && answers[12] > (answers[11]+answers[13])/2 - 1;
+
+  let prof, desc;
+  if (B >= 21 && V < 10 && G < 7) {
+    prof = 'Избегающее поведение';
+    desc = '«Самотёк» сейчас работает как защита: низкая вера в собственную агентность и справляемость. Советы «просто начните планировать» в таком состоянии почти не работают — сначала стоит восстановить ощущение «от меня что-то зависит».';
+  } else if (B >= 21 && V >= 10 && G >= 7) {
+    prof = 'Хочу, но страшно';
+    desc = 'Вера в себя есть, но планы блокирует тревога (вопросы о страхе выполнить планы и тревоге при разговоре о планах). Это не фатализм, а защита от разочарования — здесь работают мягкие маленькие планы и снижение ставки «всё или ничего».';
+  } else if (B <= 15 && A >= 14) {
+    prof = 'Осознанная спонтанность';
+    desc = 'Свой стиль вы выбрали сами: есть общее видение жизни и внутренний контроль, а жёсткие расписания не нужны. Это здоровый «плыть по течению», а не бегство.';
+  } else if (D <= 5 && B <= 15) {
+    prof = 'Осознанный самотёк в нестабильных условиях';
+    desc = 'Похоже, дело не в психике, а в воспринимаемой нестабильности среды: короткий горизонт — рациональная адаптация. При улучшении условий потребность в планах у таких людей обычно вырастает.';
+  } else {
+    prof = 'Неопределённый профиль';
+    desc = 'Ответы не сложились в однозначную картину. Возможно, стоит перечитать свои крайние ответы (1 и 5) и подумать, какие ситуации они описывают.';
+  }
+
+  let warn = '';
+  if (mixed) warn = 'Замечание: ответы на вопросы про «судьбу» противоречат друг другу (вопрос о везении и вопрос об изменении судьбы получили близкие оценки). Возможно, часть ответов дана наугад — результат стоит воспринимать с осторожностью.';
+  else if (sincerityGap < 1) warn = 'Замечание: ответы о «судьбе» частично противоречат друг другу — результат стоит воспринимать с осторожностью.';
+
+  document.getElementById('result').innerHTML =
+    `<div class="prof">Ваш профиль: ${prof}</div>
+     <p>${desc}</p>
+     <p style="font-size:13.5px;color:#737d90">Блоки: спонтанность А=${A}/20 · избегание Б=${B}/30 · локус контроля В=${V}/15 · самоэффективность Г=${G}/10 · стабильность среды Д=${D}/10</p>
+     ${warn ? `<div class="warn">${warn}</div>` : ''}`;
+  document.getElementById('result').classList.remove('hidden');
+  document.getElementById('result').scrollIntoView({behavior:'smooth'});
+
+  const copyText = `Анкета «Планирование жизни»
+Профиль: ${prof}
+${desc}
+Блоки: А=${A}/20, Б=${B}/30, В=${V}/15, Г=${G}/10, Д=${D}/10`;
+  window.__copy = copyText;
+}
+
+render();
+</script>
+</body>
+</html>
